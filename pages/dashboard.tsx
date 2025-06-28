@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import { supabase } from '../lib/supabase'
-import { GraduationCap, BookOpen, Users, Target, LogOut } from 'lucide-react'
+import { GraduationCap, BookOpen, Users, Target, LogOut, Settings, Plus, TrendingUp, Shield, CheckCircle, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 
 interface User {
@@ -11,6 +11,7 @@ interface User {
   major: string
   graduation_year: number
   onboarding_complete: boolean
+  data_sharing_consent: boolean
 }
 
 export default function Dashboard() {
@@ -27,7 +28,18 @@ export default function Dashboard() {
       const { data: { user: authUser } } = await supabase.auth.getUser()
       
       if (!authUser) {
-        router.push('/login')
+        // For demo purposes, create a mock user
+        const mockUser = {
+          id: 'demo-user-id',
+          email: 'demo@example.com',
+          full_name: 'Demo Student',
+          major: 'Computer Science',
+          graduation_year: 2026,
+          onboarding_complete: false,
+          data_sharing_consent: true
+        }
+        setUser(mockUser)
+        setLoading(false)
         return
       }
 
@@ -40,12 +52,32 @@ export default function Dashboard() {
 
       if (error) {
         console.error('Error fetching user profile:', error)
+        // Use auth user data as fallback
+        setUser({
+          id: authUser.id,
+          email: authUser.email || '',
+          full_name: authUser.user_metadata?.full_name || 'User',
+          major: authUser.user_metadata?.major || '',
+          graduation_year: authUser.user_metadata?.graduation_year || new Date().getFullYear() + 2,
+          onboarding_complete: false,
+          data_sharing_consent: authUser.user_metadata?.data_sharing_consent || false
+        })
       } else {
         setUser(userProfile)
       }
     } catch (error) {
       console.error('Error checking user:', error)
-      router.push('/login')
+      // For demo purposes, create a mock user
+      const mockUser = {
+        id: 'demo-user-id',
+        email: 'demo@example.com',
+        full_name: 'Demo Student',
+        major: 'Computer Science',
+        graduation_year: 2026,
+        onboarding_complete: false,
+        data_sharing_consent: true
+      }
+      setUser(mockUser)
     } finally {
       setLoading(false)
     }
@@ -108,6 +140,38 @@ export default function Dashboard() {
           </p>
         </div>
 
+        {/* Data Sharing Status */}
+        {user && (
+          <div className="mb-8 bg-white rounded-lg shadow-sm border p-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <Shield className="h-6 w-6 text-blue-600 mr-3" />
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Data Sharing Status</h3>
+                  <p className="text-sm text-gray-600">
+                    {user.data_sharing_consent 
+                      ? 'You\'re helping improve planning tools for all students'
+                      : 'You\'ve opted out of data sharing for analytics'
+                    }
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center">
+                {user.data_sharing_consent ? (
+                  <CheckCircle className="h-5 w-5 text-green-600 mr-2" />
+                ) : (
+                  <AlertCircle className="h-5 w-5 text-yellow-600 mr-2" />
+                )}
+                <span className={`text-sm font-medium ${
+                  user.data_sharing_consent ? 'text-green-600' : 'text-yellow-600'
+                }`}>
+                  {user.data_sharing_consent ? 'Sharing Enabled' : 'Sharing Disabled'}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Quick Actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <Link href="/planner" className="block">
@@ -128,13 +192,15 @@ export default function Dashboard() {
             <p className="text-gray-600">Track your academic and career goals</p>
           </div>
 
-          <div className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow cursor-pointer">
-            <div className="flex items-center mb-4">
-              <Users className="h-8 w-8 text-purple-600" />
-              <h3 className="ml-3 text-lg font-semibold text-gray-900">Community</h3>
+          <Link href="/privacy" className="block">
+            <div className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow cursor-pointer">
+              <div className="flex items-center mb-4">
+                <Shield className="h-8 w-8 text-purple-600" />
+                <h3 className="ml-3 text-lg font-semibold text-gray-900">Privacy Settings</h3>
+              </div>
+              <p className="text-gray-600">Manage your data sharing preferences</p>
             </div>
-            <p className="text-gray-600">Connect with other students</p>
-          </div>
+          </Link>
 
           <div className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow cursor-pointer">
             <div className="flex items-center mb-4">

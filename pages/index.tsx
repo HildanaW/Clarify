@@ -3,22 +3,22 @@ import { GraduationCap, BookOpen, Users, Target } from 'lucide-react'
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-amber-50 to-blue-100">
       {/* Navigation */}
-      <nav className="bg-white shadow-sm">
+      <nav className="bg-white shadow-sm border-b-2 border-amber-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
               <GraduationCap className="h-8 w-8 text-blue-600" />
-              <span className="ml-2 text-xl font-bold text-gray-900">College Planner</span>
+              <span className="ml-2 text-xl font-bold text-gray-900">Clarify</span>
             </div>
             <div className="flex items-center space-x-4">
-              <Link href="/login" className="text-gray-600 hover:text-gray-900">
+              <Link href="/login" className="text-gray-600 hover:text-blue-600 transition-colors">
                 Sign In
               </Link>
               <Link 
                 href="/signup" 
-                className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700"
+                className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-all duration-200 shadow-md"
               >
                 Get Started
               </Link>
@@ -32,7 +32,7 @@ export default function HomePage() {
         <div className="text-center">
           <h1 className="text-4xl md:text-6xl font-bold text-gray-900 mb-6">
             Plan Your Academic Journey
-            <span className="text-blue-600"> with Confidence</span>
+            <span className="bg-gradient-to-r from-blue-600 to-yellow-400 bg-clip-text text-transparent"> with Confidence</span>
           </h1>
           <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
             Connect your academic goals with real course offerings. Get personalized recommendations, 
@@ -41,13 +41,13 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link 
               href="/signup" 
-              className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700"
+              className="bg-blue-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-700 transition-all duration-200 shadow-lg"
             >
               Start Planning
             </Link>
             <Link 
               href="/login" 
-              className="border border-gray-300 text-gray-700 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-50"
+              className="bg-yellow-400 text-gray-900 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-yellow-500 transition-all duration-200"
             >
               Sign In
             </Link>
@@ -68,8 +68,8 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            <div className="text-center">
-              <div className="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="text-center group hover:transform hover:scale-105 transition-all duration-200">
+              <div className="bg-gradient-to-br from-blue-100 to-amber-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:from-blue-200 group-hover:to-amber-200 transition-all duration-200">
                 <BookOpen className="h-8 w-8 text-blue-600" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Course Planning</h3>
@@ -78,9 +78,9 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="text-center">
-              <div className="bg-green-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Target className="h-8 w-8 text-green-600" />
+            <div className="text-center group hover:transform hover:scale-105 transition-all duration-200">
+              <div className="bg-gradient-to-br from-amber-100 to-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:from-amber-200 group-hover:to-blue-200 transition-all duration-200">
+                <Target className="h-8 w-8 text-amber-600" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Goal Tracking</h3>
               <p className="text-gray-600">
@@ -88,9 +88,9 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="text-center">
-              <div className="bg-purple-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Users className="h-8 w-8 text-purple-600" />
+            <div className="text-center group hover:transform hover:scale-105 transition-all duration-200">
+              <div className="bg-gradient-to-br from-blue-100 to-amber-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:from-blue-200 group-hover:to-amber-200 transition-all duration-200">
+                <Users className="h-8 w-8 text-blue-600" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Student Community</h3>
               <p className="text-gray-600">
@@ -98,9 +98,9 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="text-center">
-              <div className="bg-orange-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                <GraduationCap className="h-8 w-8 text-orange-600" />
+            <div className="text-center group hover:transform hover:scale-105 transition-all duration-200">
+              <div className="bg-gradient-to-br from-amber-100 to-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:from-amber-200 group-hover:to-blue-200 transition-all duration-200">
+                <GraduationCap className="h-8 w-8 text-amber-600" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Smart Recommendations</h3>
               <p className="text-gray-600">
@@ -122,7 +122,7 @@ export default function HomePage() {
           </p>
           <Link 
             href="/signup" 
-            className="bg-white text-blue-600 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-100"
+            className="bg-white text-blue-600 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-100 transition-all duration-200 shadow-lg"
           >
             Get Started Today
           </Link>
@@ -134,14 +134,14 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
             <div className="flex items-center justify-center mb-4">
-              <GraduationCap className="h-8 w-8 text-blue-400" />
-              <span className="ml-2 text-xl font-bold">College Planner</span>
+              <GraduationCap className="h-8 w-8 text-amber-400" />
+              <span className="ml-2 text-xl font-bold">Clarify</span>
             </div>
             <p className="text-gray-400">
               Empowering students to make informed academic decisions
             </p>
             <div className="mt-8 text-sm text-gray-400">
-              © 2024 College Planner. All rights reserved.
+              © 2024 Clarify. All rights reserved.
             </div>
           </div>
         </div>
