@@ -9,6 +9,8 @@ interface User {
   email: string
   full_name: string
   major: string
+  minors?: string[]
+  intentions?: string[]
   graduation_year: number
   onboarding_complete: boolean
   data_sharing_consent: boolean
@@ -34,6 +36,8 @@ export default function Dashboard() {
           email: 'demo@example.com',
           full_name: 'Demo Student',
           major: 'Computer Science',
+          minors: ['Mathematics', 'Economics'],
+          intentions: ['Grad School', 'SWE Internship', 'Summer Research'],
           graduation_year: 2026,
           onboarding_complete: false,
           data_sharing_consent: true
@@ -58,6 +62,8 @@ export default function Dashboard() {
           email: authUser.email || '',
           full_name: authUser.user_metadata?.full_name || 'User',
           major: authUser.user_metadata?.major || '',
+          minors: authUser.user_metadata?.minors || [],
+          intentions: authUser.user_metadata?.intentions || [],
           graduation_year: authUser.user_metadata?.graduation_year || new Date().getFullYear() + 2,
           onboarding_complete: false,
           data_sharing_consent: authUser.user_metadata?.data_sharing_consent || false
@@ -73,6 +79,8 @@ export default function Dashboard() {
         email: 'demo@example.com',
         full_name: 'Demo Student',
         major: 'Computer Science',
+        minors: ['Mathematics', 'Economics'],
+        intentions: ['Grad School', 'SWE Internship', 'Summer Research'],
         graduation_year: 2026,
         onboarding_complete: false,
         data_sharing_consent: true
@@ -130,14 +138,43 @@ export default function Dashboard() {
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Welcome Section */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+        <div className="bg-gradient-to-r from-blue-50 via-yellow-50 to-blue-100 rounded-lg shadow-md p-6 mb-8 border border-blue-100">
+          <h1 className="text-3xl font-bold text-blue-900 mb-2">
             Welcome back, {user.full_name}!
           </h1>
-          <p className="text-gray-600">
-            {user.major ? `Majoring in ${user.major}` : 'No major selected yet'} • 
-            Graduating {user.graduation_year ? `in ${user.graduation_year}` : 'year not set'}
-          </p>
+          <div className="flex flex-wrap items-center gap-3 mb-2">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-blue-100 text-blue-900 border border-blue-200">
+              🎓 Major: {user.major}
+            </span>
+            {user.minors && user.minors.length > 0 && (
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-yellow-100 text-yellow-900 border border-yellow-300">
+                🏅 Minor{user.minors.length > 1 ? 's' : ''}: {user.minors.join(', ')}
+              </span>
+            )}
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+              🎓 Class of {user.graduation_year}
+            </span>
+          </div>
+          {user.intentions && user.intentions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <span className="text-blue-900 font-semibold mr-2">Intentions:</span>
+              {user.intentions.map((intention, idx) => {
+                const isSelected = intention === 'SWE Internship';
+                return (
+                  <span
+                    key={idx}
+                    className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border shadow-sm transition-all
+                      ${isSelected
+                        ? 'bg-blue-600 text-white border-blue-800 ring-2 ring-blue-400'
+                        : 'bg-blue-100 text-blue-900 border-blue-200 hover:bg-blue-200'}
+                    `}
+                  >
+                    {intention}
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Data Sharing Status */}
