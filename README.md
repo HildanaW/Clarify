@@ -107,6 +107,21 @@ A comprehensive web application for college students to plan their academic jour
 6. **Open your browser**
    Navigate to [http://localhost:3000](http://localhost:3000)
 
+## 👥 Sharing with your team
+
+**One-time setup (repo owner):**
+
+1. Create a new repository on [GitHub](https://github.com/new) (or GitLab / Bitbucket). Do **not** initialize with a README if this project already has one.
+2. Add the remote and push:
+   ```bash
+   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
+   git branch -M main
+   git push -u origin main
+   ```
+3. Invite collaborators: **Settings → Collaborators** (GitHub) or **Members** (GitLab), then add by username or email.
+
+**Teammates:** Clone the repo, then follow [Installation](#-installation) above (install deps, copy `env.example` to `.env.local`, get env values from the team, then `npm run dev`).
+
 ## 🗄️ Database Schema
 
 ### Core Tables

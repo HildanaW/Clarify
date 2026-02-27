@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/router'
-import { supabase } from '@/lib/supabase'
+import { auth, db } from '@/lib/firebase'
+import { onAuthStateChanged } from 'firebase/auth'
+import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import PrivacyPolicy from '@/components/security/PrivacyPolicy'
 import { Shield, ToggleLeft, ToggleRight, AlertCircle, CheckCircle } from 'lucide-react'
 
@@ -17,37 +19,36 @@ export default function PrivacyPage() {
   }, [])
 
   const checkUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      router.push('/login')
-      return
-    }
+    onAuthStateChanged(auth, async (authUser) => {
+      if (!authUser) {
+        router.push('/login')
+        return
+      }
 
-    setUser(user)
-    
-    // Get user's privacy settings
-    const { data: userData } = await supabase
-      .from('users')
-      .select('data_sharing_consent')
-      .eq('id', user.id)
-      .single()
+      setUser(authUser)
+      
+      // Get user's privacy settings from Firestore
+      const userDocRef = doc(db, 'users', authUser.uid)
+      const userDocSnap = await getDoc(userDocRef)
 
-    if (userData) {
-      setDataSharingConsent(userData.data_sharing_consent || false)
-    }
-    
-    setLoading(false)
+      if (userDocSnap.exists()) {
+        const userData = userDocSnap.data()
+        setDataSharingConsent(userData.data_sharing_consent || false)
+      }
+      
+      setLoading(false)
+    })
   }
 
   const updateDataSharingConsent = async (consent: boolean) => {
+    if (!user) return
+    
     setUpdating(true)
     try {
-      const { error } = await supabase
-        .from('users')
-        .update({ data_sharing_consent: consent })
-        .eq('id', user.id)
-
-      if (error) throw error
+      const userDocRef = doc(db, 'users', user.uid)
+      await updateDoc(userDocRef, {
+        data_sharing_consent: consent
+      })
 
       setDataSharingConsent(consent)
     } catch (error) {

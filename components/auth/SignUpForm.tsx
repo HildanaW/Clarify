@@ -4,10 +4,13 @@ import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { supabase } from '@/lib/supabase'
+import { auth, db } from '@/lib/firebase'
+import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
+import { doc, setDoc, getDoc } from 'firebase/firestore'
 import { validateUserData, sanitizeInput, logSecurityEvent } from '@/lib/security'
 import { Eye, EyeOff, Mail, Lock, User, GraduationCap, Shield } from 'lucide-react'
 import DataConsentModal from '../security/DataConsentModal'
+import { useRouter } from 'next/router'
 
 const signUpSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -21,6 +24,7 @@ const signUpSchema = z.object({
 type SignUpFormData = z.infer<typeof signUpSchema>
 
 export default function SignUpForm() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -41,10 +45,6 @@ export default function SignUpForm() {
     setError(null)
 
     try {
-      if (!supabase) {
-        throw new Error('Supabase is not configured. Please check your environment variables.')
-      }
-
       // Security validation
       const validation = validateUserData(data)
       if (!validation.success) {
@@ -59,12 +59,11 @@ export default function SignUpForm() {
         university: sanitizeInput(data.university)
       }
 
-      // Check if university email domain is valid
-      const emailDomain = sanitizedData.email.split('@')[1]
-      const universityDomain = sanitizedData.university.toLowerCase().replace(/\s+/g, '') + '.edu'
+      const emailDomain = sanitizedData.email.split('@')[1]?.toLowerCase();
+      const universityDomain = sanitizedData.university.toLowerCase().replace(/\s+/g, '') + '.edu';
       
-      if (!emailDomain.includes(universityDomain.replace('.edu', ''))) {
-        throw new Error('Please use your university email address')
+      if (emailDomain !== universityDomain) {
+        throw new Error('Please use your university email address');
       }
 
       // Store form data and show consent modal
@@ -81,52 +80,44 @@ export default function SignUpForm() {
 
   const handleConsentAccept = async () => {
     if (!pendingFormData) return
-
+  
     setLoading(true)
     try {
-      // Sign up with Supabase
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: pendingFormData.email,
-        password: pendingFormData.password,
-        options: {
-          data: {
-            full_name: pendingFormData.fullName,
-            major: pendingFormData.major,
-            graduation_year: pendingFormData.graduationYear,
-            university: pendingFormData.university,
-            data_sharing_consent: true,
-          }
-        }
+      // Sign up with Firebase
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        pendingFormData.email,
+        pendingFormData.password
+      )
+      const user = userCredential.user
+  
+      // Update user profile with additional data
+      await updateProfile(user, {
+        displayName: pendingFormData.fullName,
       })
-
-      if (authError) throw authError
-
-      if (authData.user) {
-        // Create user profile in our users table
-        const { error: profileError } = await supabase
-          .from('users')
-          .insert({
-            id: authData.user.id,
-            email: pendingFormData.email,
-            full_name: pendingFormData.fullName,
-            major: pendingFormData.major,
-            graduation_year: pendingFormData.graduationYear,
-            university_id: pendingFormData.university,
-            onboarding_complete: false,
-            data_sharing_consent: true,
-          })
-
-        if (profileError) throw profileError
-
-        logSecurityEvent('user_signup_success', { 
-          userId: authData.user.id,
-          university: pendingFormData.university,
-          dataSharingConsent: true
-        })
-      }
-
+  
+      // Create user profile in Firestore
+      await setDoc(doc(db, 'users', user.uid), {
+        email: pendingFormData.email,
+        full_name: pendingFormData.fullName,
+        major: pendingFormData.major || '',
+        graduation_year: pendingFormData.graduationYear,
+        university: pendingFormData.university,
+        onboarding_complete: false,
+        data_sharing_consent: true,
+        minors: [],
+        intentions: [],
+      })
+  
+      logSecurityEvent('user_signup_success', { 
+        userId: user.uid,
+        university: pendingFormData.university,
+        dataSharingConsent: true
+      })
+  
       setSuccess(true)
       setShowConsentModal(false)
+      router.push('/signup/survey')
     } catch (err: any) {
       setError(err.message)
       logSecurityEvent('signup_error', { error: err.message })
@@ -137,52 +128,44 @@ export default function SignUpForm() {
 
   const handleConsentDecline = async () => {
     if (!pendingFormData) return
-
+  
     setLoading(true)
     try {
-      // Sign up with Supabase (without data sharing consent)
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: pendingFormData.email,
-        password: pendingFormData.password,
-        options: {
-          data: {
-            full_name: pendingFormData.fullName,
-            major: pendingFormData.major,
-            graduation_year: pendingFormData.graduationYear,
-            university: pendingFormData.university,
-            data_sharing_consent: false,
-          }
-        }
+      // Sign up with Firebase (without data sharing consent)
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        pendingFormData.email,
+        pendingFormData.password
+      )
+      const user = userCredential.user
+  
+      // Update user profile
+      await updateProfile(user, {
+        displayName: pendingFormData.fullName,
       })
-
-      if (authError) throw authError
-
-      if (authData.user) {
-        // Create user profile in our users table
-        const { error: profileError } = await supabase
-          .from('users')
-          .insert({
-            id: authData.user.id,
-            email: pendingFormData.email,
-            full_name: pendingFormData.fullName,
-            major: pendingFormData.major,
-            graduation_year: pendingFormData.graduationYear,
-            university_id: pendingFormData.university,
-            onboarding_complete: false,
-            data_sharing_consent: false,
-          })
-
-        if (profileError) throw profileError
-
-        logSecurityEvent('user_signup_success', { 
-          userId: authData.user.id,
-          university: pendingFormData.university,
-          dataSharingConsent: false
-        })
-      }
-
+  
+      // Create user profile in Firestore
+      await setDoc(doc(db, 'users', user.uid), {
+        email: pendingFormData.email,
+        full_name: pendingFormData.fullName,
+        major: pendingFormData.major || '',
+        graduation_year: pendingFormData.graduationYear,
+        university: pendingFormData.university,
+        onboarding_complete: false,
+        data_sharing_consent: false,
+        minors: [],
+        intentions: [],
+      })
+  
+      logSecurityEvent('user_signup_success', { 
+        userId: user.uid,
+        university: pendingFormData.university,
+        dataSharingConsent: false
+      })
+  
       setSuccess(true)
       setShowConsentModal(false)
+      router.push('/signup/survey')
     } catch (err: any) {
       setError(err.message)
       logSecurityEvent('signup_error', { error: err.message })
@@ -196,23 +179,118 @@ export default function SignUpForm() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: `${window.location.origin}/dashboard`,
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'consent',
-          }
+      if (provider === 'google') {
+        // Ensure we're in browser environment
+        if (typeof window === 'undefined') {
+          throw new Error('Authentication must be performed in the browser')
         }
-      })
 
-      if (error) throw error
+        const googleProvider = new GoogleAuthProvider()
+        // Add scopes if needed
+        googleProvider.addScope('email')
+        googleProvider.addScope('profile')
+        
+        // Set custom parameters
+        googleProvider.setCustomParameters({
+          prompt: 'select_account'
+        })
+        
+        console.log('Attempting Google sign-in with auth:', {
+          app: auth.app.name,
+          currentUser: auth.currentUser?.email || 'none',
+          authDomain: auth.app.options.authDomain,
+          projectId: auth.app.options.projectId
+        })
+        
+        // Try to get more detailed error info
+        const result = await signInWithPopup(auth, googleProvider)
+        const user = result.user
 
-      logSecurityEvent('social_login_attempt', { provider })
+        // Check if user profile exists in Firestore
+        const userDocRef = doc(db, 'users', user.uid)
+        const userDocSnap = await getDoc(userDocRef)
+
+        let isNewUser = false
+        if (!userDocSnap.exists()) {
+          // Create user profile in Firestore for new users
+          isNewUser = true
+          await setDoc(userDocRef, {
+            email: user.email,
+            full_name: user.displayName || '',
+            major: '',
+            graduation_year: new Date().getFullYear() + 2,
+            university: '',
+            onboarding_complete: false,
+            data_sharing_consent: true,
+            minors: [],
+            intentions: [],
+          })
+          logSecurityEvent('social_login_success', { provider: 'google', userId: user.uid, isNewUser: true })
+        } else {
+          logSecurityEvent('social_login_success', { provider: 'google', userId: user.uid, isNewUser: false })
+        }
+
+        // Check if user needs to complete onboarding
+        const userData = userDocSnap.exists() ? userDocSnap.data() : null
+        const needsOnboarding = isNewUser || (userData && !userData.onboarding_complete)
+
+        // Redirect new users to complete their profile/survey
+        if (needsOnboarding) {
+          // Check if survey page exists, otherwise redirect to signup to complete profile
+          router.push('/signup/survey')
+        } else {
+          router.push('/dashboard')
+        }
+      } else {
+        // Apple sign-in not yet supported by Firebase in the same way
+        setError('Apple sign-in is not yet implemented. Please use Google or email sign-up.')
+      }
     } catch (err: any) {
-      setError(`Failed to sign in with ${provider}: ${err.message}`)
-      logSecurityEvent('social_login_error', { provider, error: err.message })
+      // Enhanced error handling for common Firebase Auth errors
+      let errorMessage = `Failed to sign in with ${provider}`
+      
+      console.error('Firebase Auth Error Details:', {
+        code: err.code,
+        message: err.message,
+        stack: err.stack,
+        fullError: err,
+        errorString: JSON.stringify(err, Object.getOwnPropertyNames(err))
+      })
+      
+      // Log additional diagnostic info
+      if (typeof window !== 'undefined') {
+        console.error('Browser Info:', {
+          userAgent: navigator.userAgent,
+          location: window.location.href,
+          origin: window.location.origin
+        })
+      }
+      
+      if (err.code === 'auth/popup-blocked') {
+        errorMessage = 'Popup was blocked by your browser. Please allow popups for this site and try again.'
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        errorMessage = 'Sign-in was cancelled. Please try again.'
+      } else if (err.code === 'auth/cancelled-popup-request') {
+        errorMessage = 'Only one popup request is allowed at a time. Please try again.'
+      } else if (err.code === 'auth/account-exists-with-different-credential') {
+        errorMessage = 'An account already exists with the same email address but different sign-in credentials.'
+      } else if (err.code === 'auth/operation-not-allowed') {
+        errorMessage = 'Google sign-in is not enabled in Firebase Console. Please enable it in Authentication > Sign-in method.'
+      } else if (err.code === 'auth/unauthorized-domain') {
+        errorMessage = 'This domain is not authorized for Google sign-in. Please add localhost to authorized domains in Firebase Console.'
+      } else if (err.code === 'auth/internal-error') {
+        errorMessage = 'Internal error: The OAuth consent screen in Google Cloud Console is likely not configured. Go to https://console.cloud.google.com/apis/credentials/consent?project=clarity-ab2c9 and complete the OAuth consent screen setup. This is required even if Google sign-in is enabled in Firebase.'
+      } else if (err.message) {
+        errorMessage = `${err.code ? `[${err.code}] ` : ''}${err.message}`
+      }
+
+      setError(errorMessage)
+      logSecurityEvent('social_login_error', { 
+        provider, 
+        errorCode: err.code, 
+        errorMessage: err.message,
+        fullError: JSON.stringify(err)
+      })
     } finally {
       setLoading(false)
     }

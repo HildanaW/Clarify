@@ -1,11 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { supabase } from '@/lib/supabase'
+import { auth, db } from '@/lib/firebase'
+import { signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from 'firebase/auth'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { useRouter } from 'next/router'
+import { logSecurityEvent } from '@/lib/security'
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
 
 const loginSchema = z.object({
@@ -21,6 +24,48 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
+  // Check for redirect result on mount (for redirect-based sign-in)
+  useEffect(() => {
+    const checkRedirectResult = async () => {
+      try {
+        const result = await getRedirectResult(auth)
+        if (result && result.user) {
+          const user = result.user
+          const userDocRef = doc(db, 'users', user.uid)
+          const userDocSnap = await getDoc(userDocRef)
+
+          let isNewUser = false
+          if (!userDocSnap.exists()) {
+            isNewUser = true
+            await setDoc(userDocRef, {
+              email: user.email,
+              full_name: user.displayName || '',
+              major: '',
+              graduation_year: new Date().getFullYear() + 2,
+              university: '',
+              onboarding_complete: false,
+              data_sharing_consent: true,
+              minors: [],
+              intentions: [],
+            })
+          }
+
+          const userData = userDocSnap.exists() ? userDocSnap.data() : null
+          const needsOnboarding = isNewUser || (userData && !userData.onboarding_complete)
+
+          if (needsOnboarding) {
+            router.push('/signup?completeProfile=true')
+          } else {
+            router.push('/dashboard')
+          }
+        }
+      } catch (err: any) {
+        console.error('Redirect result error:', err)
+      }
+    }
+    checkRedirectResult()
+  }, [router])
+
   const {
     register,
     handleSubmit,
@@ -34,16 +79,10 @@ export default function LoginForm() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: data.email,
-        password: data.password,
-      })
-
-      if (error) throw error
-
+      await signInWithEmailAndPassword(auth, data.email, data.password)
       router.push('/dashboard')
     } catch (err: any) {
-      setError(err.message)
+      setError(err.message || 'Failed to sign in')
     } finally {
       setLoading(false)
     }
@@ -54,20 +93,141 @@ export default function LoginForm() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: `${window.location.origin}/dashboard`,
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'consent',
-          }
+      if (provider === 'google') {
+        // Ensure we're in browser environment
+        if (typeof window === 'undefined') {
+          throw new Error('Authentication must be performed in the browser')
         }
-      })
 
-      if (error) throw error
+        const googleProvider = new GoogleAuthProvider()
+        // Add scopes if needed
+        googleProvider.addScope('email')
+        googleProvider.addScope('profile')
+        
+        // Set custom parameters
+        googleProvider.setCustomParameters({
+          prompt: 'select_account'
+        })
+        
+        console.log('Attempting Google sign-in with auth:', {
+          app: auth.app.name,
+          currentUser: auth.currentUser?.email || 'none',
+          authDomain: auth.app.options.authDomain,
+          projectId: auth.app.options.projectId
+        })
+        
+        // Try popup first, fallback to redirect if it fails
+        let result
+        try {
+          result = await signInWithPopup(auth, googleProvider)
+        } catch (popupError: any) {
+          // If popup fails with internal-error, try redirect instead
+          if (popupError.code === 'auth/internal-error' || popupError.code === 'auth/popup-blocked') {
+            console.log('Popup failed, trying redirect method...')
+            await signInWithRedirect(auth, googleProvider)
+            // Redirect will navigate away, so we return here
+            return
+          }
+          // Re-throw other errors
+          throw popupError
+        }
+        const user = result.user
+
+        // Check if user profile exists in Firestore
+        const userDocRef = doc(db, 'users', user.uid)
+        const userDocSnap = await getDoc(userDocRef)
+
+        let isNewUser = false
+        if (!userDocSnap.exists()) {
+          // Create user profile in Firestore for new users
+          isNewUser = true
+          await setDoc(userDocRef, {
+            email: user.email,
+            full_name: user.displayName || '',
+            major: '',
+            graduation_year: new Date().getFullYear() + 2,
+            university: '',
+            onboarding_complete: false,
+            data_sharing_consent: true,
+            minors: [],
+            intentions: [],
+          })
+          logSecurityEvent('social_login_success', { provider: 'google', userId: user.uid, isNewUser: true })
+        } else {
+          logSecurityEvent('social_login_success', { provider: 'google', userId: user.uid, isNewUser: false })
+        }
+
+        // Check if user needs to complete onboarding
+        const userData = userDocSnap.exists() ? userDocSnap.data() : null
+        const needsOnboarding = isNewUser || (userData && !userData.onboarding_complete)
+
+        // Redirect new users or users who haven't completed onboarding to signup to complete profile
+        if (needsOnboarding) {
+          router.push('/signup?completeProfile=true')
+        } else {
+          router.push('/dashboard')
+        }
+      } else {
+        // Apple sign-in not yet supported by Firebase in the same way
+        setError('Apple sign-in is not yet implemented. Please use Google or email sign-in.')
+      }
     } catch (err: any) {
-      setError(`Failed to sign in with ${provider}: ${err.message}`)
+      // Enhanced error handling for common Firebase Auth errors
+      let errorMessage = `Failed to sign in with ${provider}`
+      
+      console.error('Firebase Auth Error Details:', {
+        code: err.code,
+        message: err.message,
+        stack: err.stack,
+        fullError: err,
+        errorString: JSON.stringify(err, Object.getOwnPropertyNames(err)),
+        // Additional Firebase-specific error details
+        customData: err.customData,
+        email: err.customData?.email,
+        credential: err.credential
+      })
+      
+      // Log Firebase project info for debugging
+      console.error('Firebase Configuration:', {
+        projectId: auth.app.options.projectId,
+        authDomain: auth.app.options.authDomain,
+        apiKey: auth.app.options.apiKey?.substring(0, 20) + '...'
+      })
+      
+      // Log additional diagnostic info
+      if (typeof window !== 'undefined') {
+        console.error('Browser Info:', {
+          userAgent: navigator.userAgent,
+          location: window.location.href,
+          origin: window.location.origin
+        })
+      }
+      
+      if (err.code === 'auth/popup-blocked') {
+        errorMessage = 'Popup was blocked by your browser. Please allow popups for this site and try again.'
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        errorMessage = 'Sign-in was cancelled. Please try again.'
+      } else if (err.code === 'auth/cancelled-popup-request') {
+        errorMessage = 'Only one popup request is allowed at a time. Please try again.'
+      } else if (err.code === 'auth/account-exists-with-different-credential') {
+        errorMessage = 'An account already exists with the same email address but different sign-in credentials.'
+      } else if (err.code === 'auth/operation-not-allowed') {
+        errorMessage = 'Google sign-in is not enabled in Firebase Console. Please enable it in Authentication > Sign-in method.'
+      } else if (err.code === 'auth/unauthorized-domain') {
+        errorMessage = 'This domain is not authorized for Google sign-in. Please add localhost to authorized domains in Firebase Console.'
+      } else if (err.code === 'auth/internal-error') {
+        errorMessage = 'Internal error: The OAuth consent screen in Google Cloud Console is likely not configured. Go to https://console.cloud.google.com/apis/credentials/consent?project=clarity-ab2c9 and complete the OAuth consent screen setup. This is required even if Google sign-in is enabled in Firebase.'
+      } else if (err.message) {
+        errorMessage = `${err.code ? `[${err.code}] ` : ''}${err.message}`
+      }
+
+      setError(errorMessage)
+      logSecurityEvent('social_login_error', { 
+        provider, 
+        errorCode: err.code, 
+        errorMessage: err.message,
+        fullError: JSON.stringify(err)
+      })
     } finally {
       setLoading(false)
     }

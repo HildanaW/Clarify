@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
-import { supabase } from '../lib/supabase'
+import { auth, db } from '../lib/firebase'
+import { onAuthStateChanged, signOut } from 'firebase/auth'
+import { doc, getDoc } from 'firebase/firestore'
 import { GraduationCap, BookOpen, Users, Target, LogOut, Settings, Plus, TrendingUp, Shield, CheckCircle, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 
@@ -27,50 +29,59 @@ export default function Dashboard() {
 
   const checkUser = async () => {
     try {
-      const { data: { user: authUser } } = await supabase.auth.getUser()
-      
-      if (!authUser) {
-        // For demo purposes, create a mock user
-        const mockUser = {
-          id: 'demo-user-id',
-          email: 'demo@example.com',
-          full_name: 'Demo Student',
-          major: 'Computer Science',
-          minors: ['Mathematics', 'Economics'],
-          intentions: ['Grad School', 'SWE Internship', 'Summer Research'],
-          graduation_year: 2026,
-          onboarding_complete: false,
-          data_sharing_consent: true
+      // Listen for auth state changes
+      onAuthStateChanged(auth, async (authUser) => {
+        if (!authUser) {
+          // For demo purposes, create a mock user
+          const mockUser = {
+            id: 'demo-user-id',
+            email: 'demo@example.com',
+            full_name: 'Demo Student',
+            major: 'Computer Science',
+            minors: ['Mathematics', 'Economics'],
+            intentions: ['Grad School', 'SWE Internship', 'Summer Research'],
+            graduation_year: 2026,
+            onboarding_complete: false,
+            data_sharing_consent: true
+          }
+          setUser(mockUser)
+          setLoading(false)
+          return
         }
-        setUser(mockUser)
+
+        // Get user profile from Firestore
+        const userDocRef = doc(db, 'users', authUser.uid)
+        const userDocSnap = await getDoc(userDocRef)
+
+        if (userDocSnap.exists()) {
+          const userData = userDocSnap.data()
+          setUser({
+            id: authUser.uid,
+            email: authUser.email || '',
+            full_name: userData.full_name || authUser.displayName || 'User',
+            major: userData.major || '',
+            minors: userData.minors || [],
+            intentions: userData.intentions || [],
+            graduation_year: userData.graduation_year || new Date().getFullYear() + 2,
+            onboarding_complete: userData.onboarding_complete || false,
+            data_sharing_consent: userData.data_sharing_consent || false
+          })
+        } else {
+          // Use auth user data as fallback
+          setUser({
+            id: authUser.uid,
+            email: authUser.email || '',
+            full_name: authUser.displayName || 'User',
+            major: '',
+            minors: [],
+            intentions: [],
+            graduation_year: new Date().getFullYear() + 2,
+            onboarding_complete: false,
+            data_sharing_consent: false
+          })
+        }
         setLoading(false)
-        return
-      }
-
-      // Get user profile from database
-      const { data: userProfile, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', authUser.id)
-        .single()
-
-      if (error) {
-        console.error('Error fetching user profile:', error)
-        // Use auth user data as fallback
-        setUser({
-          id: authUser.id,
-          email: authUser.email || '',
-          full_name: authUser.user_metadata?.full_name || 'User',
-          major: authUser.user_metadata?.major || '',
-          minors: authUser.user_metadata?.minors || [],
-          intentions: authUser.user_metadata?.intentions || [],
-          graduation_year: authUser.user_metadata?.graduation_year || new Date().getFullYear() + 2,
-          onboarding_complete: false,
-          data_sharing_consent: authUser.user_metadata?.data_sharing_consent || false
-        })
-      } else {
-        setUser(userProfile)
-      }
+      })
     } catch (error) {
       console.error('Error checking user:', error)
       // For demo purposes, create a mock user
@@ -86,13 +97,12 @@ export default function Dashboard() {
         data_sharing_consent: true
       }
       setUser(mockUser)
-    } finally {
       setLoading(false)
     }
   }
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut()
+    await signOut(auth)
     router.push('/')
   }
 
